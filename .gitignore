@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+*.pyo
+*.png
+*.html
+*.json.tmp
+*.normalized.json
