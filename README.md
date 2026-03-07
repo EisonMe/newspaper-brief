@@ -2,6 +2,8 @@
 
 Mobile-first newspaper-style brief image skill for OpenClaw.
 
+[中文 README](README.zh-CN.md)
+
 ![newspaper-brief demo](assets/demo.png)
 
 ## What it does
