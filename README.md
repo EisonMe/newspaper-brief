@@ -2,6 +2,8 @@
 
 Mobile-first newspaper-style brief image skill for OpenClaw.
 
+![newspaper-brief demo](assets/demo.png)
+
 ## What it does
 
 `newspaper-brief` turns source content or existing summaries into a newspaper-style mobile long image.
