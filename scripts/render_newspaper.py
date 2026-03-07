@@ -28,12 +28,38 @@ def ensure_parent(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
 
 
+def compress_title(title: str, limit: int = 26) -> str:
+    text = " ".join(str(title).replace("\n", " ").split()).strip(" ，、；：,.!?！？-—")
+    if not text:
+        return "未命名标题"
+    if len(text) <= limit:
+        return text
+
+    preferred_splits = ["，", "：", "——", " - ", "｜", "|", "？", "！", "。", ":", ","]
+    for sep in preferred_splits:
+        if sep in text:
+            head = text.split(sep)[0].strip(" ，、；：,.!?！？-—")
+            if 8 <= len(head) <= limit:
+                return head
+
+    soft_cut = text[:limit]
+    for sep in ["的", "在", "与", "和", "：", "，", "、", " "]:
+        idx = soft_cut.rfind(sep)
+        if idx >= max(6, limit // 2):
+            candidate = soft_cut[:idx].strip(" ，、；：,.!?！？-—")
+            if len(candidate) >= 6:
+                return candidate
+
+    return soft_cut.strip(" ，、；：,.!?！？-—")
+
+
 def normalize_payload(data: dict[str, Any]) -> dict[str, Any]:
+    raw_title = str(data.get("title") or "未命名标题")
     payload = {
         "paper_name": str(data.get("paper_name") or "紫音简报"),
         "issue": str(data.get("issue") or "特别刊"),
         "date": str(data.get("date") or ""),
-        "title": str(data.get("title") or "未命名标题"),
+        "title": compress_title(raw_title),
         "subtitle": str(data.get("subtitle") or ""),
         "summary": str(data.get("summary") or ""),
         "highlights": list(data.get("highlights") or []),
@@ -78,7 +104,7 @@ def render_section(section: dict[str, Any]) -> str:
     if bullets:
         bullets_html = "<ul>" + "".join(f"<li>{esc(item)}</li>" for item in bullets) + "</ul>"
     return f"""
-    <section class=\"section-card\">
+    <section class=\"section-card content-card\" data-kind=\"section\">
       <h2>{heading}</h2>
       {body}
       {bullets_html}
@@ -86,15 +112,57 @@ def render_section(section: dict[str, Any]) -> str:
     """
 
 
+def render_highlights_card(highlights: list[str]) -> str:
+    if not highlights:
+        return ""
+    highlights_html = "".join(f"<li>{esc(item)}</li>" for item in highlights)
+    return f"""
+    <section class=\"side-box content-card\" data-kind=\"highlights\">
+      <h3>TL;DR</h3>
+      <ul>{highlights_html}</ul>
+    </section>
+    """
+
+
+def render_quote_card(quote: str) -> str:
+    if not quote:
+        return ""
+    return f"""
+    <section class=\"quote-card content-card\" data-kind=\"quote\">
+      <blockquote class=\"quote-box\">“{esc(quote)}”</blockquote>
+    </section>
+    """
+
+
+def estimate_section_weight(section: dict[str, Any]) -> float:
+    body = str(section.get("body") or "")
+    bullets = [str(x) for x in (section.get("bullets") or [])]
+    weight = 2.8 + len(body) / 140
+    for bullet in bullets:
+        weight += 1.2 + len(bullet) / 90
+    return weight
+
+
+def render_float_rail(highlights: list[str], quote: str) -> str:
+    rail_parts: list[str] = []
+    if highlights:
+        rail_parts.append(render_highlights_card(highlights))
+    if quote:
+        rail_parts.append(render_quote_card(quote))
+    if not rail_parts:
+        return ""
+    return f"""
+    <aside class=\"float-rail\">
+      {''.join(rail_parts)}
+    </aside>
+    """
+
+
 def build_html(payload: dict[str, Any]) -> str:
     highlights = payload.get("highlights") or []
     sections = payload.get("sections") or []
-    highlights_html = "".join(f"<li>{esc(item)}</li>" for item in highlights)
+    float_rail_html = render_float_rail(highlights, payload.get("quote") or "")
     sections_html = "".join(render_section(sec) for sec in sections)
-
-    quote_html = ""
-    if payload.get("quote"):
-        quote_html = f'<blockquote class="quote-box">“{esc(payload["quote"])}”</blockquote>'
 
     subtitle_html = f'<div class="subtitle">{esc(payload["subtitle"])}</div>' if payload.get("subtitle") else ""
     summary_html = f'<div class="summary">{esc(payload["summary"])}</div>' if payload.get("summary") else ""
@@ -115,6 +183,8 @@ def build_html(payload: dict[str, Any]) -> str:
       --soft-line: #c8beb0;
       --accent: #6f5a44;
       --card: rgba(255,255,255,0.28);
+      --rail-width: 31%;
+      --rail-gap: 24px;
     }}
     * {{ box-sizing: border-box; }}
     html, body {{ margin: 0; padding: 0; background: #ddd5c9; color: var(--ink); }}
@@ -169,10 +239,18 @@ def build_html(payload: dict[str, Any]) -> str:
     .hero {{ position: relative; z-index: 1; margin-bottom: 24px; }}
     .hero h1 {{
       margin: 0;
-      font-size: 76px;
-      line-height: 1.04;
+      font-size: 64px;
+      line-height: 1.08;
       font-weight: 900;
-      letter-spacing: -1.5px;
+      letter-spacing: -1px;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      word-break: break-word;
+      overflow-wrap: anywhere;
+      max-height: calc(2 * 1.08em);
     }}
     .subtitle {{
       margin-top: 14px;
@@ -189,22 +267,54 @@ def build_html(payload: dict[str, Any]) -> str:
       border-left: 8px solid var(--accent);
       padding-left: 18px;
     }}
-    .grid {{
+    .story-wrap {{
       position: relative;
       z-index: 1;
-      display: grid;
-      grid-template-columns: 2.2fr 1fr;
-      gap: 26px;
-      align-items: start;
     }}
-    .main-col {{
+    .float-rail {{
+      float: right;
+      width: var(--rail-width);
+      min-width: 290px;
+      margin: 14px 0 18px var(--rail-gap);
       display: flex;
       flex-direction: column;
-      gap: 18px;
+      gap: 16px;
+    }}
+    .story-main {{
+      min-width: 0;
+    }}
+    .story-main::after {{
+      content: "";
+      display: block;
+      clear: both;
+    }}
+    .content-card {{
+      width: 100%;
     }}
     .section-card {{
-      border-top: 2px solid var(--line);
+      border-top: none;
       padding-top: 14px;
+      min-width: 0;
+      clear: left;
+      position: relative;
+      width: 100%;
+    }}
+    .section-card::before {{
+      content: "";
+      display: block;
+      height: 2px;
+      width: 100%;
+      background: var(--line);
+      margin-bottom: 14px;
+    }}
+    .story-wrap.has-rail .section-card::before {{
+      width: calc(100% - var(--rail-width) - var(--rail-gap));
+    }}
+    .story-wrap.has-rail .section-card.after-rail::before {{
+      width: 100%;
+    }}
+    .section-card[data-kind="section"]:first-child {{
+      margin-top: 0;
     }}
     .section-card h2 {{
       margin: 0 0 10px;
@@ -227,15 +337,11 @@ def build_html(payload: dict[str, Any]) -> str:
       font-size: 25px;
       line-height: 1.66;
     }}
-    .side-col {{
-      display: flex;
-      flex-direction: column;
-      gap: 16px;
-    }}
     .side-box {{
       border: 2px solid var(--line);
       background: var(--card);
       padding: 16px 18px;
+      min-width: 0;
     }}
     .side-box h3 {{
       margin: 0 0 12px;
@@ -246,6 +352,10 @@ def build_html(payload: dict[str, Any]) -> str:
     }}
     .side-box ul {{ margin: 0; padding-left: 24px; }}
     .side-box li {{ margin: 0 0 10px; font-size: 22px; line-height: 1.6; }}
+    .quote-card {{
+      background: rgba(17,17,17,0.07);
+      padding: 0;
+    }}
     .quote-box {{
       margin: 0;
       padding: 20px 18px;
@@ -299,18 +409,37 @@ def build_html(payload: dict[str, Any]) -> str:
       {summary_html}
     </section>
 
-    <section class=\"grid\">
-      <div class=\"main-col\">
+    <section class=\"story-wrap{' has-rail' if float_rail_html else ''}\" id=\"story-wrap\">
+      {float_rail_html}
+      <div class=\"story-main\" id=\"story-main\">
         {sections_html}
       </div>
-      <aside class=\"side-col\">
-        <div class=\"side-box\">
-          <h3>TL;DR</h3>
-          <ul>{highlights_html}</ul>
-        </div>
-        {quote_html}
-      </aside>
     </section>
+    <script>
+      (() => {{
+        const wrap = document.getElementById('story-wrap');
+        const rail = wrap?.querySelector('.float-rail');
+        const sections = Array.from(wrap?.querySelectorAll('.section-card') || []);
+        if (!wrap || !rail || !sections.length) return;
+
+        const apply = () => {{
+          const railBottom = rail.offsetTop + rail.offsetHeight;
+          for (const sec of sections) {{
+            if (sec.offsetTop >= railBottom - 8) {{
+              sec.classList.add('after-rail');
+            }} else {{
+              sec.classList.remove('after-rail');
+            }}
+          }}
+        }};
+
+        if (document.fonts && document.fonts.ready) {{
+          document.fonts.ready.then(apply);
+        }} else {{
+          apply();
+        }}
+      }})();
+    </script>
 
     <footer class=\"footer\">
       <div>{esc(payload.get('footer_note',''))}</div>

@@ -80,6 +80,13 @@ description: Create mobile-first newspaper-style brief images from raw content o
 - 拆成 2-4 个 sections
 - 最后补一句 footer
 
+### 标题规则（v1.1）
+
+- 标题最多两行
+- 不允许用 `...` / `……` 省略截断
+- 默认优先 **重写成更短、更像报纸标题的表达**
+- 只有在仍然接近边界时，才轻微缩小字号
+
 不要把未经整理的大段原文直接硬塞进模板，除非用户明确要求“原汁原味”。
 
 ## 脚本

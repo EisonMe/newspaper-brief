@@ -39,8 +39,10 @@ The script will try to use local Edge / Chrome for headless screenshot export.
 
 ## Notes
 
-- v1 is mobile-first only
-- HTML/CSS layout + browser screenshot pipeline
+- v1.1 is mobile-first only
+- newspaper-style floating right rail + content wrap layout
+- title handling prefers rewriting to a shorter newspaper headline instead of ellipsis truncation
+- section separators avoid visually cutting through the right rail
 - bottom whitespace is auto-cropped after PNG export
 
 ## License
