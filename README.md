@@ -37,6 +37,15 @@ python scripts/render_newspaper.py \
 
 The script will try to use local Edge / Chrome for headless screenshot export.
 
+## What's new in v1.1
+
+- switched from a rigid two-column layout to a more newspaper-like right rail + wrapped body flow
+- body text now continues to use the freed space after the right rail ends
+- separators are aware of the right rail, so they do not visually cut through sidebar content
+- title handling prefers rewriting to a shorter headline instead of ellipsis truncation
+- title size and wrapping were refined for cleaner two-line headlines
+- visual alignment between the main body start and the right rail was tuned for a more natural newspaper rhythm
+
 ## Notes
 
 - v1.1 is mobile-first only
