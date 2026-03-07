@@ -2,6 +2,7 @@ __pycache__/
 *.pyc
 *.pyo
 *.png
+!assets/demo.png
 *.html
 *.json.tmp
 *.normalized.json
